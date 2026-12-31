@@ -1,5 +1,55 @@
 # 自用脚本 for 青龙面板
 
+> **本仓库为 [hex-ci/smzdm_script](https://github.com/hex-ci/smzdm_script) 的 Fork。**
+> 未修改上游任何脚本源码，仅新增「免青龙面板」的轻量 Docker 部署方式（`docker-compose.yml`、`docker/entrypoint.sh`、`docker/run-daily.sh` 与 `.env.example`），并已在生产环境实测签到通过。
+
+## Docker 独立部署（无需青龙面板）
+
+原项目的签到脚本本身就是标准 Node.js 脚本（`env.js` / `sendNotify.js` 自带，无 Cookie 依赖时也可独立调起），因此不需要额外部署完整的青龙面板。本 Fork 使用 `node:20-alpine` + 内置 `crond` 运行：
+
+- **零上游代码改动**：当前仓库根目录直接挂载为容器内 `/app`。
+- **自动补齐依赖**：原仓库 `package.json` 未声明 `got`，但 `bot.js` 依赖它；`entrypoint.sh` 会自动安装 `got@11` 与 `crypto-js`（使用 npmmirror 加速）。
+- **随机延时防风控**：每天 **07:00 (Asia/Shanghai)** 触发 `crond`，默认先随机休眠 **0~30 分钟** 再执行。
+- **多账号与推送**：`SMZDM_COOKIE` 多账号用 `&` 分隔；支持 `sendNotify.js` 原生推送环境变量（PushPlus、Server酱、企业微信、Telegram 等）。
+
+### 快速开始
+
+```bash
+cp .env.example .env
+# 编辑 .env 填入 APP 端 user-api.smzdm.com 抓包得到的完整 SMZDM_COOKIE
+chmod 600 .env
+docker compose up -d
+```
+
+### 手动立即触发一次（跳过随机延时）
+
+```bash
+docker exec smzdm-checkin sh -c '. /etc/smzdm.env && /usr/local/bin/run-daily.sh --now'
+```
+
+### 查看日志
+
+```bash
+tail -n 100 logs/$(date +%F).log
+```
+
+### 环境变量说明
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `SMZDM_COOKIE` | 空（必填） | APP 端抓包 `user-api.smzdm.com` 的完整 Cookie（需含 `sess`、`device_id`/`device_rid`、`smzdm_id` 等；多账号用 `&` 分隔） |
+| `SMZDM_SK` | 空 | 可选真机 `sk`；留空时脚本会按账号派生固定设备串生成 `sk` 并对齐 Cookie（iOS Cookie 实测可用） |
+| `SMZDM_MAX_DELAY` | `1800` | 定时任务随机延时上限（秒），设为 `0` 则 07:00 准时执行 |
+| `SMZDM_AUTO_PULL` | `1` | 运行前 `git pull --ff-only` 拉取最新代码（拉的是本 Fork 仓库，更新上游请先在 GitHub 页面点击 **Sync fork**） |
+| `SMZDM_ENABLE_LOTTERY` | `0` | 设为 `1` 时额外运行 `smzdm_lottery.js`（抽奖） |
+| `SMZDM_ENABLE_TASK` | `0` | 设为 `1` 时额外运行 `smzdm_task.js`（每日任务含关注/评论等主动操作，开启有风控风险，谨慎开启） |
+
+---
+
+以下为上游原始说明：
+
+---
+
 [![Node.js CI](https://github.com/hex-ci/smzdm_script/actions/workflows/node.js.yml/badge.svg)](https://github.com/hex-ci/smzdm_script/actions/workflows/node.js.yml)
 
 ## 脚本内容

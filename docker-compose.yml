@@ -1,0 +1,20 @@
+services:
+  smzdm-checkin:
+    image: node:20-alpine
+    container_name: smzdm-checkin
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      TZ: Asia/Shanghai
+      SMZDM_COOKIE: ${SMZDM_COOKIE:-}
+      SMZDM_SK: ${SMZDM_SK:-}
+      SMZDM_MAX_DELAY: ${SMZDM_MAX_DELAY:-1800}
+      SMZDM_AUTO_PULL: ${SMZDM_AUTO_PULL:-1}
+      SMZDM_ENABLE_LOTTERY: ${SMZDM_ENABLE_LOTTERY:-0}
+      SMZDM_ENABLE_TASK: ${SMZDM_ENABLE_TASK:-0}
+    volumes:
+      - ./:/app
+      - ./logs:/logs
+      - ./docker/entrypoint.sh:/opt/entrypoint.sh:ro
+      - ./docker/run-daily.sh:/usr/local/bin/run-daily.sh:ro
+    entrypoint: ["sh", "/opt/entrypoint.sh"]
